@@ -59,6 +59,7 @@ build/
 # Cloudflare & OpenNext
 .open-next/
 .wrangler/
+.cloudflare/
 
 # Playwright
 /test-results/
