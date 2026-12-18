@@ -1,7 +1,7 @@
 // src/components/LoginForm.tsx
 'use client';
 import { useState } from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router-dom';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -81,7 +81,7 @@ export const LoginForm = ({ onSuccess, onError, clearError, onRegisterClick }: L
           >
             Register
           </Button>
-          <Link href="/passwordlost" className="w-full">
+          <Link to="/passwordlost" className="w-full">
             <Button
               variant="outline"
               className="w-full border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"

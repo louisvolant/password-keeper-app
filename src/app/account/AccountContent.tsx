@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { Link, useNavigate } from 'react-router-dom';
 import { deleteMyAccount } from '@/lib/api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -13,7 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
 export default function AccountContent() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { isLoading } = useAuth();
   const [error, setError] = useState<string>('');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -32,7 +31,7 @@ export default function AccountContent() {
       // in addition to the session cookie.
       const response = await deleteMyAccount(deletePassword);
       if (response.success) {
-        router.push('/');
+        navigate('/');
       } else {
         setError(response.error || 'Failed to delete account');
         setIsDeleteModalOpen(false);
@@ -60,19 +59,19 @@ export default function AccountContent() {
         <main className="container mx-auto p-4 max-w-2xl">
           <div className="flex flex-col gap-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Link href="/securecontent">
+              <Link to="/securecontent">
                 <Button className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200">
                   <Lock className="w-4 h-4" />
                   Access Secure Content
                 </Button>
               </Link>
-              <Link href="/temporarycontent">
+              <Link to="/temporarycontent">
                 <Button className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200">
                   <Lock className="w-4 h-4" />
                   Create Temporary Link
                 </Button>
               </Link>
-              <Link href="/passwordchange">
+              <Link to="/passwordchange">
                 <Button className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200">
                   Change Password
                 </Button>

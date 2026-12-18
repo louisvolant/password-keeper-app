@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { internalLinks, personalLinks, externalLinks } from "./links";
 
 interface NavbarProps {
@@ -41,7 +41,7 @@ export default function Navbar({ isOpen, toggleSidebar }: NavbarProps) {
           {internalLinks.map((link) => (
             <Link
               key={link.href}
-              href={link.href}
+              to={link.href}
               onClick={toggleSidebar}
               className="hover:text-blue-600 dark:hover:text-blue-300"
             >

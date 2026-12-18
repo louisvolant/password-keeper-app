@@ -2,7 +2,7 @@
 // Client-side body of the change-password page. page.tsx owns SEO metadata.
 'use client';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +15,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 const PASSWORD_MINIMAL_LENGTH = 15;
 
 export default function PasswordChangeContent() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -46,7 +46,7 @@ export default function PasswordChangeContent() {
       const response = await changePassword(currentPassword, newPassword);
       if (response.success) {
         setSuccess(true);
-        setTimeout(() => router.push('/'), 2000); // Redirect to Home
+        setTimeout(() => navigate('/'), 2000); // Redirect to Home
       } else {
         setError(response.error || 'Failed to change password');
       }

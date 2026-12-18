@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -14,8 +14,8 @@ export default function PasswordRenewForm() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [isValidToken, setIsValidToken] = useState(false);
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
 
   useEffect(() => {
@@ -90,7 +90,7 @@ export default function PasswordRenewForm() {
       ) : (
         <div className="text-center">
           <p className="mb-4">Password successfully reset!</p>
-          <Button onClick={() => router.push("/")} variant="outline">
+          <Button onClick={() => navigate("/")} variant="outline">
             Back to Login
           </Button>
         </div>

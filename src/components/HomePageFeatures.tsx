@@ -1,7 +1,7 @@
 // src/components/HomePageFeatures.tsx
 "use client";
 
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { Share2, ShieldCheck, Construction, ArrowRight } from "lucide-react";
 import { useAuthModal } from "@/context/AuthModalContext";
 
@@ -32,7 +32,7 @@ export const HomePageFeatures = ({ isAuthenticated }: HomePageFeaturesProps) => 
 
           <div>
             <Link
-              href={isAuthenticated ? "/temporarycontent" : "#"}
+              to={isAuthenticated ? "/temporarycontent" : "#"}
               onClick={(e) => {
                 if (!isAuthenticated) {
                   e.preventDefault();
@@ -64,7 +64,7 @@ export const HomePageFeatures = ({ isAuthenticated }: HomePageFeaturesProps) => 
 
           <div>
             <Link
-              href={isAuthenticated ? "/account" : "#"}
+              to={isAuthenticated ? "/account" : "#"}
               onClick={(e) => {
                 if (!isAuthenticated) {
                   e.preventDefault();
@@ -103,7 +103,7 @@ export const HomePageFeatures = ({ isAuthenticated }: HomePageFeaturesProps) => 
         </div>
 
         <Link
-          href={isAuthenticated ? "/securecontent" : "#"}
+          to={isAuthenticated ? "/securecontent" : "#"}
           onClick={(e) => {
             if (!isAuthenticated) {
               e.preventDefault();

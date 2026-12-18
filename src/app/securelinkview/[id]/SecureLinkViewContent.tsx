@@ -2,7 +2,7 @@
 // Client-side body of the public secret-link view. page.tsx owns SEO metadata.
 'use client';
 import { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams } from 'react-router-dom';
 import { getTemporaryContent } from '@/lib/temporary_content_api';
 
 export default function SecureLinkViewContent() {

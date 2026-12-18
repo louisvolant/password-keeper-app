@@ -3,7 +3,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -14,7 +14,7 @@ export default function PasswordLostContent() {
   const [email, setEmail] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [error, setError] = useState("");
-  const router = useRouter();
+  const navigate = useNavigate();
 
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -59,7 +59,7 @@ return (
       ) : (
         <div className="text-center">
           <p className="mb-4">Check your inbox for a password reset link.</p>
-          <Button onClick={() => router.push("/")} variant="outline">
+          <Button onClick={() => navigate("/")} variant="outline">
             Back to Login
           </Button>
         </div>

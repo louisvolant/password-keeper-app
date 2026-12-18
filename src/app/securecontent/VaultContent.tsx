@@ -3,7 +3,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Database, Download, ExternalLink, RefreshCw, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
 import ClientLayout from '../ClientLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -178,11 +177,11 @@ export default function SecureContentPage() {
                   <Trash2 className="w-4 h-4" /> Delete vault
                 </Button>
                 {keewebEmbedded && (
-                  <Link href={KEEWEB_URL} target="_blank" rel="noopener noreferrer" className="inline-flex">
+                  <a href={KEEWEB_URL} target="_blank" rel="noopener noreferrer" className="inline-flex">
                     <Button variant="outline" className="flex items-center gap-2">
                       <ExternalLink className="w-4 h-4" /> Open KeeWeb in new tab
                     </Button>
-                  </Link>
+                  </a>
                 )}
               </div>
             </div>

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router-dom";
 import { LoginForm } from "@/components/LoginForm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +32,7 @@ export default function AuthModal({ isOpen, setIsOpen, initialMode = "login" }: 
   const [usernameError, setUsernameError] = useState("");
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
-  const router = useRouter();
+  const navigate = useNavigate();
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -63,7 +63,7 @@ export default function AuthModal({ isOpen, setIsOpen, initialMode = "login" }: 
   const handleLoginSuccess = () => {
     setIsAuthenticated(true);
     setIsOpen(false);
-    router.push("/account");
+    navigate("/account");
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -82,7 +82,7 @@ export default function AuthModal({ isOpen, setIsOpen, initialMode = "login" }: 
       await register(username, email, password);
       setIsAuthenticated(true);
       setIsOpen(false);
-      router.push("/account");
+      navigate("/account");
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message || "Registration failed");

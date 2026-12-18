@@ -1,9 +1,7 @@
 // src/components/Header.tsx
 'use client';
 
-import Image from 'next/image';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
 import { useAuthModal } from '@/context/AuthModalContext';
@@ -13,7 +11,7 @@ interface HeaderProps {
 }
 
 export const Header = ({ isLoading }: HeaderProps) => {
-  const pathname = usePathname();
+  const { pathname } = useLocation();
   const { isAuthenticated, handleLogout } = useAuth();
   const { openLoginModal, openRegisterModal } = useAuthModal();
 
@@ -22,13 +20,12 @@ export const Header = ({ isLoading }: HeaderProps) => {
       <div className="container mx-auto px-4 flex items-center justify-between max-w-screen-xl">
         {/* Left Section: Logo */}
         <div className="flex items-center min-w-0 mr-2">
-          <Link href="/" className="flex items-center min-w-0">
-            <Image
+          <Link to="/" className="flex items-center min-w-0">
+            <img
               src="/icon_shield.png"
               alt="Shield Tool Logo"
               width={32}
               height={32}
-              priority
               className="h-8 w-8 mr-2 shrink-0"
             />
             <h1 className="text-xl sm:text-2xl font-bold truncate">Password Keeper</h1>
@@ -38,10 +35,10 @@ export const Header = ({ isLoading }: HeaderProps) => {
         {/* Right Section: Links and Buttons */}
         <div className="flex items-center space-x-2 sm:space-x-4 shrink-0">
           <nav className="hidden md:flex space-x-4">
-            <Link href="/confidentiality-rules" className="hover:text-gray-200 text-lg">
+            <Link to="/confidentiality-rules" className="hover:text-gray-200 text-lg">
               Confidentiality Rules
             </Link>
-            <Link href="/general-conditions" className="hover:text-gray-200 text-lg">
+            <Link to="/general-conditions" className="hover:text-gray-200 text-lg">
               General Conditions
             </Link>
           </nav>
@@ -53,7 +50,7 @@ export const Header = ({ isLoading }: HeaderProps) => {
           ) : isAuthenticated ? (
             <div className="flex items-center space-x-4">
               {pathname !== '/account' && (
-                <Link href="/account">
+                <Link to="/account">
                   <Button
                     variant="outline"
                     className="btn btn-outline border-gray-300 dark:border-gray-600 text-white hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-300 flex items-center px-2 py-1 text-lg"
