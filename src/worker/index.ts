@@ -5,6 +5,12 @@ import { passwordRoutes } from '@/worker/routes/password';
 import { temporaryRoutes } from '@/worker/routes/temporary';
 import { vaultRoutes } from '@/worker/routes/vault';
 import { staleRedirectRecoveryResponse } from '@/worker/routes/recovery';
+import {
+  manifestWebResponse,
+  robotsTxtResponse,
+  serveSpaRoute,
+  sitemapXmlResponse,
+} from '@/worker/routes/seo';
 import type { WorkerEnv } from '@/worker/types';
 
 const app = new Hono<{ Bindings: WorkerEnv }>();
@@ -33,6 +39,11 @@ app.route('/', vaultRoutes);
 app.get('/access-audit', (c) => c.redirect('/', 308));
 app.get('/version-history', (c) => c.redirect('/', 308));
 
+// Static SEO & PWA metadata routes with Cloudflare edge caching headers.
+app.get('/robots.txt', () => robotsTxtResponse());
+app.get('/sitemap.xml', () => sitemapXmlResponse());
+app.get('/manifest.webmanifest', () => manifestWebResponse());
+
 // Recovery route for clients holding stale /:path* redirects in cache.
 app.get('*', (c, next) => {
   const pathname = new URL(c.req.url).pathname;
@@ -40,6 +51,18 @@ app.get('*', (c, next) => {
     return staleRedirectRecoveryResponse();
   }
   return next();
+});
+
+app.get('*', async (c) => {
+  const url = new URL(c.req.url);
+  // Serve static assets from ASSETS first when not an SPA route.
+  if (url.pathname !== '/' && url.pathname.includes('.')) {
+    const assetResponse = await c.env.ASSETS.fetch(c.req.raw);
+    if (assetResponse.status !== 404) {
+      return assetResponse;
+    }
+  }
+  return serveSpaRoute(c);
 });
 
 app.all('*', async (c) => {
