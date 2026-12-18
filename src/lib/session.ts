@@ -1,6 +1,6 @@
-import { cookies } from 'next/headers';
-import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import type { Context } from 'hono';
+import { getCookie, setCookie } from 'hono/cookie';
 
 export interface SessionUser {
   id: string;
@@ -14,13 +14,21 @@ export interface SessionUser {
 }
 
 const COOKIE_NAME = 'session';
-const SECRET_KEY = process.env.SESSION_COOKIE_KEY;
 
 function getKey(): Buffer {
-  if (!SECRET_KEY) {
+  const secretKey = process.env.SESSION_COOKIE_KEY;
+  if (!secretKey) {
     throw new Error('SESSION_COOKIE_KEY is not set');
   }
-  return crypto.createHash('sha256').update(SECRET_KEY).digest();
+  return crypto.createHash('sha256').update(secretKey).digest();
+}
+
+export function isHttpsRequest(c: Context): boolean {
+  const url = new URL(c.req.url);
+  return (
+    url.protocol === 'https:' ||
+    c.req.header('x-forwarded-proto') === 'https'
+  );
 }
 
 export function encryptSession(user: SessionUser): string {
@@ -52,34 +60,28 @@ export function decryptSession(token: string): SessionUser | null {
   }
 }
 
-export async function getSession(request?: NextRequest): Promise<SessionUser | null> {
-  let token: string | undefined;
-  if (request) {
-    token = request.cookies.get(COOKIE_NAME)?.value;
-  } else {
-    const cookieStore = await cookies();
-    token = cookieStore.get(COOKIE_NAME)?.value;
-  }
+export function getSession(c: Context): SessionUser | null {
+  const token = getCookie(c, COOKIE_NAME);
   if (!token) return null;
   return decryptSession(token);
 }
 
-export function setSessionCookie(res: NextResponse, user: SessionUser): void {
+export function setSessionCookie(c: Context, user: SessionUser): void {
   const token = encryptSession(user);
-  res.cookies.set(COOKIE_NAME, token, {
+  setCookie(c, COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: isHttpsRequest(c),
+    sameSite: 'Lax',
     maxAge: 24 * 60 * 60, // 1 day in seconds
     path: '/',
   });
 }
 
-export function clearSessionCookie(res: NextResponse): void {
-  res.cookies.set(COOKIE_NAME, '', {
+export function clearSessionCookie(c: Context): void {
+  setCookie(c, COOKIE_NAME, '', {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: isHttpsRequest(c),
+    sameSite: 'Lax',
     maxAge: 0,
     path: '/',
   });

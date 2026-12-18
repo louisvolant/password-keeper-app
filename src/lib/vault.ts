@@ -1,5 +1,4 @@
-import type { NextRequest } from 'next/server';
-import { getCloudflareContext } from '@opennextjs/cloudflare';
+import type { Context } from 'hono';
 import { connectToDatabase } from '@/lib/db';
 import { isSessionRotationValid } from '@/lib/auth';
 import { getSession } from '@/lib/session';
@@ -59,19 +58,14 @@ export interface R2BucketLike {
   delete(key: string): Promise<void>;
 }
 
-// Resolve the R2 bucket from the Cloudflare Workers environment.
-// Returns null when running outside a Worker (local dev without bindings,
-// unit tests) so callers can answer 501 instead of crashing.
-export function getVaultBucket(): R2BucketLike | null {
-  try {
-    const bucket = getCloudflareContext().env.VAULTS_BUCKET as R2BucketLike | undefined;
-    if (!bucket || typeof bucket.get !== 'function') {
-      return null;
-    }
-    return bucket;
-  } catch {
+// Resolve the R2 bucket from the Cloudflare Workers environment binding.
+// Returns null when running without an R2 binding so callers can answer 501.
+export function getVaultBucket(env?: { VAULTS_BUCKET?: unknown }): R2BucketLike | null {
+  const bucket = env?.VAULTS_BUCKET as R2BucketLike | undefined;
+  if (!bucket || typeof bucket.get !== 'function') {
     return null;
   }
+  return bucket;
 }
 
 export interface VaultAuthSuccess {
@@ -93,10 +87,10 @@ export interface VaultAuthFailure {
 // failures so route handlers always answer JSON instead of crashing the
 // Worker.
 export async function resolveVaultUser(
-  request: NextRequest
+  c: Context
 ): Promise<VaultAuthSuccess | VaultAuthFailure> {
   try {
-    const session = await getSession(request);
+    const session = getSession(c);
     if (!session) {
       return { status: 401, error: 'Unauthorized - Please log in' };
     }

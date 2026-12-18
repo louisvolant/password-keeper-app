@@ -11,7 +11,7 @@
 // deletion) also use the returned `hashed_password` /
 // `password_version` to check the submitted current password.
 
-import { NextRequest } from 'next/server';
+import type { Context } from 'hono';
 import { connectToDatabase } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { UsersModel } from '@/lib/userDao';
@@ -44,8 +44,8 @@ export function isSessionRotationValid(
   return (dbRotation ?? 0) === (sessionRotation ?? 0);
 }
 
-export async function getAuthenticatedUser(request?: NextRequest): Promise<AuthenticatedUser | null> {
-  const session = await getSession(request);
+export async function getAuthenticatedUser(c: Context): Promise<AuthenticatedUser | null> {
+  const session = getSession(c);
   if (!session) {
     return null;
   }

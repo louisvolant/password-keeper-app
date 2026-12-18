@@ -1,27 +1,46 @@
 import { Hono } from 'hono';
+import { authRoutes } from '@/worker/routes/auth';
+import { oauthRoutes } from '@/worker/routes/oauth';
+import { passwordRoutes } from '@/worker/routes/password';
+import { temporaryRoutes } from '@/worker/routes/temporary';
+import { vaultRoutes } from '@/worker/routes/vault';
+import { staleRedirectRecoveryResponse } from '@/worker/routes/recovery';
+import type { WorkerEnv } from '@/worker/types';
 
-export interface Env {
-  ASSETS: Fetcher;
-  VAULTS_BUCKET: R2Bucket;
-  MONGODB_ATLAS_USERNAME?: string;
-  MONGODB_ATLAS_PASSWORD?: string;
-  MONGODB_ATLAS_CLUSTER_URL?: string;
-  MONGODB_ATLAS_DB_NAME?: string;
-  MONGODB_ATLAS_APP_NAME?: string;
-  SESSION_COOKIE_KEY?: string;
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
-  TEMPORARY_CONTENT_ENCRYPTION_KEY?: string;
-  MJ_APIKEY_PUBLIC?: string;
-  MJ_APIKEY_PRIVATE?: string;
-  MJ_SENDER_EMAIL?: string;
-  MJ_SENDER_NAME?: string;
-  APP_URL?: string;
-}
+const app = new Hono<{ Bindings: WorkerEnv }>();
 
-const app = new Hono<{ Bindings: Env }>();
+// Sync Worker string bindings into process.env for Node-compat libraries (Mongoose, etc.)
+// and enforce strict anti-caching headers on every /api/* response.
+app.use('/api/*', async (c, next) => {
+  for (const [key, value] of Object.entries(c.env)) {
+    if (typeof value === 'string' && !process.env[key]) {
+      process.env[key] = value;
+    }
+  }
+  await next();
+  c.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+  c.header('CDN-Cache-Control', 'no-store');
+  c.header('Cloudflare-CDN-Cache-Control', 'no-store');
+});
 
-app.get('/api/health', (c) => c.json({ ok: true }));
+app.route('/', authRoutes);
+app.route('/', oauthRoutes);
+app.route('/', passwordRoutes);
+app.route('/', temporaryRoutes);
+app.route('/', vaultRoutes);
+
+// Legacy removed pages that permanently redirect to home.
+app.get('/access-audit', (c) => c.redirect('/', 308));
+app.get('/version-history', (c) => c.redirect('/', 308));
+
+// Recovery route for clients holding stale /:path* redirects in cache.
+app.get('*', (c, next) => {
+  const pathname = new URL(c.req.url).pathname;
+  if (pathname.includes(':path') || pathname.includes('%3Apath')) {
+    return staleRedirectRecoveryResponse();
+  }
+  return next();
+});
 
 app.all('*', async (c) => {
   return c.env.ASSETS.fetch(c.req.raw);
