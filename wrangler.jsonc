@@ -28,6 +28,13 @@
       "/manifest.webmanifest"
     ]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "password-keeper-d1",
+      "database_id": "49ae9888-4dc7-4b7f-aee7-28f5e5f96968"
+    }
+  ],
   "r2_buckets": [
     {
       "binding": "VAULTS_BUCKET",

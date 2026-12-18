@@ -1,8 +1,7 @@
 import { Hono } from 'hono';
 import { v4 as uuidv4 } from 'uuid';
-import { connectToDatabase } from '@/lib/db';
+import { getDb, type TemporaryContentRow } from '@/lib/db';
 import { getAuthenticatedUser } from '@/lib/auth';
-import { TemporaryContentModel } from '@/lib/userDao';
 import { hashContentPassword, verifyContentPassword } from '@/lib/password';
 import { openTemporaryContent, sealTemporaryContent } from '@/lib/temporary_content_crypto';
 import { logger } from '@/lib/logger';
@@ -51,24 +50,32 @@ temporaryRoutes.post('/api/savetemporarycontent', async (c) => {
   }
 
   try {
-    await connectToDatabase();
+    const db = await getDb(c.env.DB);
     const identifier = uuidv4();
     const hashedPassword = password ? await hashContentPassword(password) : null;
     const sealed = sealTemporaryContent(content);
+    const createdAt = new Date().toISOString();
 
-    const newContent = await TemporaryContentModel.create({
-      supabase_user_id: user.id.toString(),
-      identifier,
-      hashed_password: hashedPassword,
-      max_date: expiresAt,
-      encrypted_content: sealed.encryptedContent,
-      iv: sealed.iv,
-      auth_tag: sealed.authTag,
-      strategy,
-      created_at: new Date(),
-    });
+    await db
+      .prepare(
+        `INSERT INTO temporary_content
+         (identifier, supabase_user_id, hashed_password, max_date, encrypted_content, iv, auth_tag, strategy, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        identifier,
+        user.id,
+        hashedPassword,
+        expiresAt.toISOString(),
+        sealed.encryptedContent,
+        sealed.iv,
+        sealed.authTag,
+        strategy,
+        createdAt
+      )
+      .run();
 
-    return c.json({ success: true, identifier: newContent.identifier });
+    return c.json({ success: true, identifier });
   } catch (err: unknown) {
     logger.error('Unexpected error:', err);
     return c.json({ success: false, error: 'Internal server error' }, 500);
@@ -84,8 +91,11 @@ temporaryRoutes.get('/api/gettemporarycontent', async (c) => {
   }
 
   try {
-    await connectToDatabase();
-    const content = await TemporaryContentModel.findOne({ identifier });
+    const db = await getDb(c.env.DB);
+    const content = await db
+      .prepare('SELECT * FROM temporary_content WHERE identifier = ?')
+      .bind(identifier)
+      .first<TemporaryContentRow>();
 
     if (!content) {
       logger.info('Content not found or expired:', { identifier });
@@ -94,7 +104,7 @@ temporaryRoutes.get('/api/gettemporarycontent', async (c) => {
 
     const now = new Date();
     if (new Date(content.max_date) < now) {
-      await TemporaryContentModel.deleteOne({ identifier });
+      await db.prepare('DELETE FROM temporary_content WHERE identifier = ?').bind(identifier).run();
       logger.info('Expired content deleted:', { identifier });
       return c.json({ success: false, error: 'Content has expired' }, 410);
     }
@@ -110,7 +120,7 @@ temporaryRoutes.get('/api/gettemporarycontent', async (c) => {
     }
 
     if (!content.encrypted_content || !content.auth_tag || !content.iv) {
-      await TemporaryContentModel.deleteOne({ identifier });
+      await db.prepare('DELETE FROM temporary_content WHERE identifier = ?').bind(identifier).run();
       logger.info('Unreadable legacy content purged:', { identifier });
       return c.json({ success: false, error: 'Content has expired' }, 410);
     }
@@ -122,7 +132,7 @@ temporaryRoutes.get('/api/gettemporarycontent', async (c) => {
     });
 
     if (content.strategy === 'oneread') {
-      await TemporaryContentModel.deleteOne({ identifier });
+      await db.prepare('DELETE FROM temporary_content WHERE identifier = ?').bind(identifier).run();
       logger.info('One-read content deleted after access:', { identifier });
     }
 
@@ -147,22 +157,17 @@ temporaryRoutes.get('/api/getusertemporarycontent', async (c) => {
   }
 
   try {
-    await connectToDatabase();
-    const contents = await TemporaryContentModel.find(
-      { supabase_user_id: user.id.toString() },
-      'identifier max_date'
-    );
-
-    const links = contents.map((item) => ({
-      identifier: item.identifier,
-      max_date: item.max_date,
-    }));
+    const db = await getDb(c.env.DB);
+    const { results } = await db
+      .prepare('SELECT identifier, max_date FROM temporary_content WHERE supabase_user_id = ?')
+      .bind(user.id)
+      .all<Pick<TemporaryContentRow, 'identifier' | 'max_date'>>();
 
     logger.info('User temporary content fetched successfully:', {
       userId: user.id,
-      linkCount: links.length,
+      linkCount: results.length,
     });
-    return c.json({ success: true, links });
+    return c.json({ success: true, links: results });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     const stack = err instanceof Error ? err.stack : undefined;
@@ -190,13 +195,13 @@ temporaryRoutes.post('/api/deleteusertemporarycontent', async (c) => {
   }
 
   try {
-    await connectToDatabase();
-    const result = await TemporaryContentModel.deleteOne({
-      identifier,
-      supabase_user_id: user.id.toString(),
-    });
+    const db = await getDb(c.env.DB);
+    const result = await db
+      .prepare('DELETE FROM temporary_content WHERE identifier = ? AND supabase_user_id = ?')
+      .bind(identifier, user.id)
+      .run();
 
-    if (result.deletedCount === 0) {
+    if ((result.meta?.changes ?? 0) === 0) {
       logger.info('Content not found or unauthorized deletion attempt:', {
         identifier,
         userId: user.id,

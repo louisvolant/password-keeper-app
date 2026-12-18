@@ -1,9 +1,8 @@
 import crypto from 'crypto';
 import { Hono } from 'hono';
 import Mailjet from 'node-mailjet';
-import { connectToDatabase } from '@/lib/db';
+import { getDb, type PasswordResetTokenRow, type UserRow } from '@/lib/db';
 import { getAuthenticatedUser } from '@/lib/auth';
-import { PasswordResetTokensModel, UsersModel } from '@/lib/userDao';
 import { verifyPassword, hashPassword } from '@/lib/password';
 import { setSessionCookie } from '@/lib/session';
 import { logger } from '@/lib/logger';
@@ -46,18 +45,18 @@ passwordRoutes.post('/api/password/change', async (c) => {
   }
 
   try {
-    await connectToDatabase();
+    const db = await getDb(c.env.DB);
     const { hash: hashedPassword, version: passwordVersion } = await hashPassword(newpassword);
 
-    const updatedUser = await UsersModel.findOneAndUpdate(
-      { supabase_id: user.id },
-      {
-        hashed_password: hashedPassword,
-        password_version: passwordVersion,
-        $inc: { password_rotation: 1 },
-      },
-      { new: true }
-    );
+    const updatedUser = await db
+      .prepare(
+        `UPDATE users
+         SET hashed_password = ?, password_version = ?, password_rotation = COALESCE(password_rotation, 0) + 1
+         WHERE supabase_id = ?
+         RETURNING password_rotation`
+      )
+      .bind(hashedPassword, passwordVersion, user.id)
+      .first<Pick<UserRow, 'password_rotation'>>();
 
     if (!updatedUser) {
       logger.info('No user found for update:', user.id);
@@ -90,26 +89,27 @@ passwordRoutes.post('/api/password/reset/request', async (c) => {
   }
 
   try {
-    await connectToDatabase();
-    const user = await UsersModel.findOne({ email });
+    const db = await getDb(c.env.DB);
+    const user = await db
+      .prepare('SELECT supabase_id FROM users WHERE email = ?')
+      .bind(email)
+      .first<Pick<UserRow, 'supabase_id'>>();
 
     if (!user) {
       return c.json({ success: true });
     }
 
     const token = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const createdAt = new Date().toISOString();
 
-    await PasswordResetTokensModel.findOneAndUpdate(
-      { supabase_user_id: user.supabase_id, token },
-      {
-        supabase_user_id: user.supabase_id,
-        token,
-        expires_at: expiresAt,
-        created_at: new Date(),
-      },
-      { upsert: true, new: true }
-    );
+    await db
+      .prepare(
+        `INSERT INTO password_reset_tokens (token, supabase_user_id, expires_at, created_at)
+         VALUES (?, ?, ?, ?)`
+      )
+      .bind(token, user.supabase_id, expiresAt, createdAt)
+      .run();
 
     const baseUrl = new URL(c.req.url).origin;
     const resetUrl = `${baseUrl}/passwordrenew?token=${token}`;
@@ -147,8 +147,11 @@ passwordRoutes.get('/api/password/reset/verify', async (c) => {
   }
 
   try {
-    await connectToDatabase();
-    const tokenDoc = await PasswordResetTokensModel.findOne({ token });
+    const db = await getDb(c.env.DB);
+    const tokenDoc = await db
+      .prepare('SELECT expires_at FROM password_reset_tokens WHERE token = ?')
+      .bind(token)
+      .first<Pick<PasswordResetTokenRow, 'expires_at'>>();
 
     if (!tokenDoc || new Date(tokenDoc.expires_at) < new Date()) {
       return c.json({ success: false, error: 'Invalid or expired token' });
@@ -172,8 +175,11 @@ passwordRoutes.post('/api/password/reset/reset', async (c) => {
   }
 
   try {
-    await connectToDatabase();
-    const tokenDoc = await PasswordResetTokensModel.findOne({ token });
+    const db = await getDb(c.env.DB);
+    const tokenDoc = await db
+      .prepare('SELECT supabase_user_id, expires_at FROM password_reset_tokens WHERE token = ?')
+      .bind(token)
+      .first<Pick<PasswordResetTokenRow, 'supabase_user_id' | 'expires_at'>>();
 
     if (!tokenDoc || new Date(tokenDoc.expires_at) < new Date()) {
       return c.json({ success: false, error: 'Invalid or expired token' }, 400);
@@ -181,18 +187,22 @@ passwordRoutes.post('/api/password/reset/reset', async (c) => {
 
     const { hash: hashedPassword, version: passwordVersion } = await hashPassword(newpassword);
 
-    const userUpdate = await UsersModel.findOneAndUpdate(
-      { supabase_id: tokenDoc.supabase_user_id },
-      { hashed_password: hashedPassword, password_version: passwordVersion },
-      { new: true }
-    );
+    const updated = await db
+      .prepare(
+        `UPDATE users
+         SET hashed_password = ?, password_version = ?, password_rotation = COALESCE(password_rotation, 0) + 1
+         WHERE supabase_id = ?
+         RETURNING supabase_id`
+      )
+      .bind(hashedPassword, passwordVersion, tokenDoc.supabase_user_id)
+      .first<Pick<UserRow, 'supabase_id'>>();
 
-    if (!userUpdate) {
+    if (!updated) {
       logger.error('Failed to update password: User not found');
       return c.json({ success: false, error: 'Failed to reset password' }, 500);
     }
 
-    await PasswordResetTokensModel.deleteOne({ token });
+    await db.prepare('DELETE FROM password_reset_tokens WHERE token = ?').bind(token).run();
 
     return c.json({ success: true });
   } catch (err: unknown) {

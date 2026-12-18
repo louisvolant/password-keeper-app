@@ -2,8 +2,7 @@ import crypto from 'crypto';
 import axios from 'axios';
 import { Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
-import { connectToDatabase } from '@/lib/db';
-import { UsersModel } from '@/lib/userDao';
+import { getDb, type UserRow } from '@/lib/db';
 import { hashPassword } from '@/lib/password';
 import { setSessionCookie } from '@/lib/session';
 import {
@@ -18,12 +17,6 @@ import {
 } from '@/lib/google_oauth';
 import { logger } from '@/lib/logger';
 import type { WorkerEnv } from '@/worker/types';
-
-interface GoogleUserDoc {
-  supabase_id: string;
-  username: string;
-  password_rotation?: number;
-}
 
 export const oauthRoutes = new Hono<{ Bindings: WorkerEnv }>();
 
@@ -73,7 +66,7 @@ oauthRoutes.get('/api/auth/callback/google', async (c) => {
   }
 
   try {
-    await connectToDatabase();
+    const db = await getDb(c.env.DB);
     const origin = new URL(c.req.url).origin;
     const redirectUri = `${origin}/api/auth/callback/google`;
 
@@ -103,27 +96,31 @@ oauthRoutes.get('/api/auth/callback/google', async (c) => {
       return c.json({ error: 'Google account email is not verified' }, 403);
     }
 
-    let userData = await UsersModel.findOne({ email })
-      .collation({ locale: 'en', strength: 2 })
-      .lean<GoogleUserDoc>();
+    let userData = await db
+      .prepare('SELECT supabase_id, username, password_rotation FROM users WHERE email = ?')
+      .bind(email)
+      .first<Pick<UserRow, 'supabase_id' | 'username' | 'password_rotation'>>();
 
     if (!userData) {
       const randomStr = crypto.randomBytes(4).toString('hex');
       const username = `user_${randomStr}`;
       const password = crypto.randomBytes(32).toString('hex');
       const { hash: hashedPassword, version: passwordVersion } = await hashPassword(password);
+      const userId = crypto.randomUUID();
+      const createdAt = new Date().toISOString();
 
-      const createdUser = await UsersModel.create({
-        email,
-        username,
-        hashed_password: hashedPassword,
-        password_version: passwordVersion,
-        supabase_id: crypto.randomUUID(),
-      });
+      await db
+        .prepare(
+          `INSERT INTO users (supabase_id, username, email, hashed_password, password_version, password_rotation, has_vault, created_at)
+           VALUES (?, ?, ?, ?, ?, 1, 0, ?)`
+        )
+        .bind(userId, username, email, hashedPassword, passwordVersion, createdAt)
+        .run();
+
       userData = {
-        supabase_id: createdUser.supabase_id,
-        username: createdUser.username,
-        password_rotation: createdUser.password_rotation,
+        supabase_id: userId,
+        username,
+        password_rotation: 1,
       };
     }
 

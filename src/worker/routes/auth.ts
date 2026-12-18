@@ -1,21 +1,12 @@
 import { Hono } from 'hono';
 import { v4 as uuidv4 } from 'uuid';
-import { connectToDatabase } from '@/lib/db';
-import { UsersModel, TemporaryContentModel } from '@/lib/userDao';
+import { getDb, type UserRow } from '@/lib/db';
 import { hashPassword, verifyPassword } from '@/lib/password';
 import { setSessionCookie, clearSessionCookie } from '@/lib/session';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { deleteUserVault, getVaultBucket } from '@/lib/vault';
 import { logger } from '@/lib/logger';
 import type { WorkerEnv } from '@/worker/types';
-
-interface LoginUserDoc {
-  supabase_id: string;
-  username: string;
-  hashed_password: string;
-  password_version?: number;
-  password_rotation?: number;
-}
 
 export const authRoutes = new Hono<{ Bindings: WorkerEnv }>();
 
@@ -31,28 +22,28 @@ authRoutes.post('/api/register', async (c) => {
   }
 
   try {
-    await connectToDatabase();
+    const db = await getDb(c.env.DB);
 
-    const existingUser = await UsersModel.findOne({
-      $or: [{ username }, { email }],
-    });
+    const existingUser = await db
+      .prepare('SELECT supabase_id FROM users WHERE username = ? OR email = ?')
+      .bind(username, email)
+      .first<Pick<UserRow, 'supabase_id'>>();
 
     if (existingUser) {
       return c.json({ error: 'Username or email already exists' }, 409);
     }
 
     const { hash: hashedPassword, version: passwordVersion } = await hashPassword(password);
-    const createdAt = new Date();
+    const createdAt = new Date().toISOString();
     const userId = uuidv4();
 
-    await UsersModel.create({
-      supabase_id: userId,
-      username,
-      email,
-      hashed_password: hashedPassword,
-      password_version: passwordVersion,
-      created_at: createdAt,
-    });
+    await db
+      .prepare(
+        `INSERT INTO users (supabase_id, username, email, hashed_password, password_version, password_rotation, has_vault, created_at)
+         VALUES (?, ?, ?, ?, ?, 1, 0, ?)`
+      )
+      .bind(userId, username, email, hashedPassword, passwordVersion, createdAt)
+      .run();
 
     setSessionCookie(c, { id: userId, username, password_rotation: 1 });
     return c.json({ success: true });
@@ -65,7 +56,7 @@ authRoutes.post('/api/register', async (c) => {
 
 authRoutes.post('/api/login', async (c) => {
   try {
-    await connectToDatabase();
+    const db = await getDb(c.env.DB);
     const { username, password } = await c.req.json<{
       username?: string;
       password?: string;
@@ -78,13 +69,14 @@ authRoutes.post('/api/login', async (c) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const isEmail = emailRegex.test(username);
 
-    // Use `.lean()` so pre-migration accounts without a persisted `password_rotation`
-    // keep `undefined` rather than getting schema `default: 1` hydrated in memory,
-    // matching `getAuthenticatedUser()` in src/lib/auth.ts.
-    const filter = isEmail
-      ? { email: { $regex: new RegExp(`^${username}$`, 'i') } }
-      : { username: { $regex: new RegExp(`^${username}$`, 'i') } };
-    const userData = await UsersModel.findOne(filter).lean<LoginUserDoc>();
+    const sql = isEmail
+      ? 'SELECT supabase_id, username, hashed_password, password_version, password_rotation FROM users WHERE email = ?'
+      : 'SELECT supabase_id, username, hashed_password, password_version, password_rotation FROM users WHERE username = ?';
+
+    const userData = await db
+      .prepare(sql)
+      .bind(username)
+      .first<Pick<UserRow, 'supabase_id' | 'username' | 'hashed_password' | 'password_version' | 'password_rotation'>>();
 
     if (!userData) {
       return c.json({ success: false, error: 'Invalid credentials' }, 401);
@@ -153,13 +145,17 @@ authRoutes.post('/api/delete_my_account', async (c) => {
   const userId = user.id;
 
   try {
-    await connectToDatabase();
-    await TemporaryContentModel.deleteMany({ supabase_user_id: userId });
+    const db = await getDb(c.env.DB);
     const bucket = getVaultBucket(c.env);
     if (bucket) {
       await deleteUserVault(bucket, userId);
     }
-    await UsersModel.deleteOne({ supabase_id: userId });
+
+    await db.batch([
+      db.prepare('DELETE FROM temporary_content WHERE supabase_user_id = ?').bind(userId),
+      db.prepare('DELETE FROM password_reset_tokens WHERE supabase_user_id = ?').bind(userId),
+      db.prepare('DELETE FROM users WHERE supabase_id = ?').bind(userId),
+    ]);
 
     clearSessionCookie(c);
     return c.json({

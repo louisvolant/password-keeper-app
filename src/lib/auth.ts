@@ -1,20 +1,16 @@
 // Authenticated-request helper.
 //
 // The session cookie is stateless; this module is the single place that
-// binds it back to the user document and enforces the password-rotation
+// binds it back to the user row in D1 and enforces the password-rotation
 // check. A session stays valid only while the user's current
 // `password_rotation` matches the value embedded in the cookie, so changing
 // or resetting a password immediately revokes every session issued before
 // the rotation (e.g. a cookie stolen from a shared computer or malware).
-//
-// Routes that additionally re-verify identity (password change, account
-// deletion) also use the returned `hashed_password` /
-// `password_version` to check the submitted current password.
 
 import type { Context } from 'hono';
-import { connectToDatabase } from '@/lib/db';
+import { getDb, type UserRow } from '@/lib/db';
 import { getSession } from '@/lib/session';
-import { UsersModel } from '@/lib/userDao';
+import type { WorkerEnv } from '@/worker/types';
 
 export interface AuthenticatedUser {
   id: string;
@@ -23,35 +19,35 @@ export interface AuthenticatedUser {
   password_version?: number;
 }
 
-interface UserDoc {
-  supabase_id: string;
-  username: string;
-  hashed_password: string;
-  password_version?: number;
-  password_rotation?: number;
-}
-
 /**
  * Compare the persisted user password-rotation counter against the session cookie.
- * Normalizes pre-migration missing counters (`undefined`) consistently so legacy
- * users remain authenticated until their next rotation while any `$inc` revokes
+ * Normalizes pre-migration missing counters (`undefined`/`null`) consistently so legacy
+ * users remain authenticated until their next rotation while any increment revokes
  * prior cookies.
  */
 export function isSessionRotationValid(
-  dbRotation: number | undefined,
-  sessionRotation: number | undefined
+  dbRotation: number | null | undefined,
+  sessionRotation: number | null | undefined
 ): boolean {
   return (dbRotation ?? 0) === (sessionRotation ?? 0);
 }
 
-export async function getAuthenticatedUser(c: Context): Promise<AuthenticatedUser | null> {
+export async function getAuthenticatedUser(
+  c: Context<{ Bindings: WorkerEnv }>
+): Promise<AuthenticatedUser | null> {
   const session = getSession(c);
   if (!session) {
     return null;
   }
 
-  await connectToDatabase();
-  const user = await UsersModel.findOne({ supabase_id: session.id }).lean<UserDoc>();
+  const db = await getDb(c.env.DB);
+  const user = await db
+    .prepare(
+      'SELECT supabase_id, username, hashed_password, password_version, password_rotation FROM users WHERE supabase_id = ?'
+    )
+    .bind(session.id)
+    .first<Pick<UserRow, 'supabase_id' | 'username' | 'hashed_password' | 'password_version' | 'password_rotation'>>();
+
   if (!user) {
     return null;
   }

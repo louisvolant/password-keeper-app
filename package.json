@@ -21,7 +21,6 @@
     "clsx": "^2.1.1",
     "hono": "^5.0.3",
     "lucide-react": "^1.70.0",
-    "mongoose": "^8.24.8",
     "node-mailjet": "^6.0.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -1,6 +1,6 @@
 # Securaised (Password Keeper)
 
-A secure web application for sharing self-destructing ("burn after read") temporary content and encrypted credentials, featuring user authentication, session security, and account management. Built with **Vite 8**, **React 19**, **React Router**, **Hono**, **TypeScript**, and **MongoDB**, deployed natively on **Cloudflare Workers** using **@cloudflare/vite-plugin**.
+A secure web application for sharing self-destructing ("burn after read") temporary content and encrypted credentials, featuring user authentication, session security, and account management. Built with **Vite 8**, **React 19**, **React Router**, **Hono**, **TypeScript**, and **Cloudflare D1**, deployed natively on **Cloudflare Workers** using **@cloudflare/vite-plugin**.
 
 ---
 
@@ -166,7 +166,7 @@ The application utilizes 3 core collections defined in `src/lib/userDao.ts`:
 - **Backend Framework:** [Hono](https://hono.dev/) running natively on [Cloudflare Workers](https://workers.cloudflare.com/)
 - **Frontend Library & Routing:** [React 19](https://react.dev/) with [React Router](https://reactrouter.com/)
 - **Language:** [TypeScript](https://www.typescriptlang.org/)
-- **Database & ODM:** [MongoDB Atlas](https://www.mongodb.com/atlas) with [Mongoose](https://mongoosejs.com/)
+- **Database:** [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite at the edge via `DB` binding)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/) & [daisyUI](https://daisyui.com/)
 - **Cryptography & Auth:** [`argon2`](https://github.com/ranisalt/node-argon2) (Argon2id), native Node.js `crypto` / WebCrypto
 - **Email Service:** `node-mailjet` (Mailjet v3.1 API)

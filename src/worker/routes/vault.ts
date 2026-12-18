@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { UsersModel } from '@/lib/userDao';
+import { getDb } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import {
   VAULT_MAX_BYTES,
@@ -122,10 +122,11 @@ vaultRoutes.put('/api/vault', async (c) => {
       customMetadata: { userId: auth.userId, updatedAt: new Date().toISOString() },
     });
 
-    await UsersModel.updateOne(
-      { supabase_id: auth.userId },
-      { $set: { hasVault: true, vaultLastSync: new Date() } }
-    );
+    const db = await getDb(c.env.DB);
+    await db
+      .prepare('UPDATE users SET has_vault = 1, vault_last_sync = ? WHERE supabase_id = ?')
+      .bind(new Date().toISOString(), auth.userId)
+      .run();
 
     const etag = stored.httpEtag || `"${stored.etag}"`;
     logger.info('Vault saved successfully:', { userId: auth.userId, size: stored.size });
@@ -160,10 +161,11 @@ vaultRoutes.delete('/api/vault', async (c) => {
 
   try {
     await deleteUserVault(bucket, auth.userId);
-    await UsersModel.updateOne(
-      { supabase_id: auth.userId },
-      { $set: { hasVault: false, vaultLastSync: null } }
-    );
+    const db = await getDb(c.env.DB);
+    await db
+      .prepare('UPDATE users SET has_vault = 0, vault_last_sync = NULL WHERE supabase_id = ?')
+      .bind(auth.userId)
+      .run();
     return c.json({ success: true, hasVault: false });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';

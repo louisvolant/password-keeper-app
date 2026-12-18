@@ -20,13 +20,12 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      DB: bindings.d1({
+        id: '49ae9888-4dc7-4b7f-aee7-28f5e5f96968',
+        name: 'password-keeper-d1',
+      }),
       VAULTS_BUCKET: bindings.r2({ name: 'password-keeper-vaults' }),
       SESSION_COOKIE_KEY: bindings.secret(),
-      MONGODB_ATLAS_USERNAME: bindings.secret(),
-      MONGODB_ATLAS_PASSWORD: bindings.secret(),
-      MONGODB_ATLAS_CLUSTER_URL: bindings.secret(),
-      MONGODB_ATLAS_DB_NAME: bindings.secret(),
-      MONGODB_ATLAS_APP_NAME: bindings.secret(),
       TEMPORARY_CONTENT_ENCRYPTION_KEY: bindings.secret(),
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),

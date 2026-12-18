@@ -1,9 +1,9 @@
 import type { Context } from 'hono';
-import { connectToDatabase } from '@/lib/db';
+import { getDb, type UserRow } from '@/lib/db';
 import { isSessionRotationValid } from '@/lib/auth';
 import { getSession } from '@/lib/session';
-import { UsersModel } from '@/lib/userDao';
 import { logger } from '@/lib/logger';
+import type { WorkerEnv } from '@/worker/types';
 
 // Maximum accepted vault size: 20 MiB (a .kdbx file rarely exceeds a few MB).
 export const VAULT_MAX_BYTES = 20 * 1024 * 1024;
@@ -87,7 +87,7 @@ export interface VaultAuthFailure {
 // failures so route handlers always answer JSON instead of crashing the
 // Worker.
 export async function resolveVaultUser(
-  c: Context
+  c: Context<{ Bindings: WorkerEnv }>
 ): Promise<VaultAuthSuccess | VaultAuthFailure> {
   try {
     const session = getSession(c);
@@ -97,12 +97,11 @@ export async function resolveVaultUser(
     if (!isSafeUserId(session.id)) {
       return { status: 400, error: 'Invalid session identity' };
     }
-    await connectToDatabase();
-    const doc = await UsersModel.findOne({ supabase_id: session.id }).lean<{
-      hasVault?: boolean;
-      vaultLastSync?: Date | null;
-      password_rotation?: number;
-    }>();
+    const db = await getDb(c.env.DB);
+    const doc = await db
+      .prepare('SELECT has_vault, vault_last_sync, password_rotation FROM users WHERE supabase_id = ?')
+      .bind(session.id)
+      .first<Pick<UserRow, 'has_vault' | 'vault_last_sync' | 'password_rotation'>>();
     if (!doc) {
       return { status: 401, error: 'Unauthorized - Unknown user' };
     }
@@ -111,8 +110,8 @@ export async function resolveVaultUser(
     }
     return {
       userId: session.id,
-      hasVault: doc.hasVault === true,
-      vaultLastSync: doc.vaultLastSync ?? null,
+      hasVault: doc.has_vault === 1,
+      vaultLastSync: doc.vault_last_sync ? new Date(doc.vault_last_sync) : null,
     };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';

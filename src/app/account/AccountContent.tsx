@@ -13,7 +13,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 
 export default function AccountContent() {
   const navigate = useNavigate();
-  const { isLoading } = useAuth();
+  const { isLoading, setIsAuthenticated } = useAuth();
   const [error, setError] = useState<string>('');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -31,6 +31,7 @@ export default function AccountContent() {
       // in addition to the session cookie.
       const response = await deleteMyAccount(deletePassword);
       if (response.success) {
+        setIsAuthenticated(false);
         navigate('/');
       } else {
         setError(response.error || 'Failed to delete account');
