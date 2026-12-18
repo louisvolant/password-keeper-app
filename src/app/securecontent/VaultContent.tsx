@@ -103,7 +103,7 @@ export default function SecureContentPage() {
     setError(null);
     try {
       const res = await fetch('/api/vault', { method: 'DELETE' });
-      const data = await res.json();
+      const data = (await res.json()) as { success?: boolean; error?: string };
       if (!res.ok || !data.success) {
         setError(data.error || 'Deletion failed.');
         return;

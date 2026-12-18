@@ -124,7 +124,7 @@ export default function PasswordChangeContent() {
                 <Button
                   variant="outline"
                   className="w-full border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-                  onClick={() => router.push('/')}
+                  onClick={() => navigate('/')}
                   disabled={isLoading}
                 >
                   Back to home

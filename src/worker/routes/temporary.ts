@@ -20,7 +20,12 @@ temporaryRoutes.post('/api/savetemporarycontent', async (c) => {
     return c.json({ success: false, error: 'Unauthorized - Please log in' }, 401);
   }
 
-  const { strategy, max_date, password, content } = await c.req.json();
+  const { strategy, max_date, password, content } = await c.req.json<{
+    strategy?: string;
+    max_date?: string;
+    password?: unknown;
+    content?: unknown;
+  }>();
 
   if (
     !strategy ||
@@ -177,7 +182,7 @@ temporaryRoutes.post('/api/deleteusertemporarycontent', async (c) => {
     return c.json({ success: false, error: 'Unauthorized - Please log in' }, 401);
   }
 
-  const { identifier } = await c.req.json();
+  const { identifier } = await c.req.json<{ identifier?: string }>();
 
   if (!identifier) {
     logger.info('Missing identifier in deleteusertemporarycontent');

@@ -1,6 +1,6 @@
 # Securaised (Password Keeper)
 
-A secure web application for sharing self-destructing ("burn after read") temporary content and encrypted credentials, featuring user authentication, session security, and account management. Built with **Next.js (App Router)**, **React 19**, **TypeScript**, and **MongoDB**, deployed globally on **Cloudflare Workers** using **OpenNext**.
+A secure web application for sharing self-destructing ("burn after read") temporary content and encrypted credentials, featuring user authentication, session security, and account management. Built with **Vite 8**, **React 19**, **React Router**, **Hono**, **TypeScript**, and **MongoDB**, deployed natively on **Cloudflare Workers** using **@cloudflare/vite-plugin**.
 
 ---
 
@@ -162,19 +162,18 @@ The application utilizes 3 core collections defined in `src/lib/userDao.ts`:
 
 ## Tech Stack
 
-- **Framework:** [Next.js](https://nextjs.org/) (App Router, Route Handlers)
-- **Deployment Platform:** [Cloudflare Workers](https://workers.cloudflare.com/) via [@opennextjs/cloudflare](https://opennext.js.org/cloudflare)
-- **Configuration & CLI:** [Wrangler](https://developers.cloudflare.com/workers/wrangler/) (with `keep_vars = true`)
-- **Frontend Library:** [React 19](https://react.dev/)
+- **Build & Dev Tooling:** [Vite 8](https://vite.dev/) with [@cloudflare/vite-plugin](https://developers.cloudflare.com/workers/vite-plugin/)
+- **Backend Framework:** [Hono](https://hono.dev/) running natively on [Cloudflare Workers](https://workers.cloudflare.com/)
+- **Frontend Library & Routing:** [React 19](https://react.dev/) with [React Router](https://reactrouter.com/)
 - **Language:** [TypeScript](https://www.typescriptlang.org/)
 - **Database & ODM:** [MongoDB Atlas](https://www.mongodb.com/atlas) with [Mongoose](https://mongoosejs.com/)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/) & [daisyUI](https://daisyui.com/)
-- **Cryptography & Auth:** [`argon2`](https://github.com/ranisalt/node-argon2) (Argon2id), native Node.js `crypto`
+- **Cryptography & Auth:** [`argon2`](https://github.com/ranisalt/node-argon2) (Argon2id), native Node.js `crypto` / WebCrypto
 - **Email Service:** `node-mailjet` (Mailjet v3.1 API)
 - **HTTP Client:** `axios`
 - **Identifier Generation:** [uuid](https://github.com/uuidjs/uuid)
 - **Icons:** [lucide-react](https://lucide.dev/)
-- **Analytics & SEO:** [@vercel/speed-insights](https://vercel.com/docs/speed-insights), native App Router metadata routes (`sitemap.ts`, `robots.ts`) and per-page canonical/noindex metadata
+- **SEO & Edge Caching:** Hono-injected per-route canonical/`noindex` metadata, `/sitemap.xml`, `/robots.txt`, and `/manifest.webmanifest` with Cloudflare Edge cache headers
 
 ---
 

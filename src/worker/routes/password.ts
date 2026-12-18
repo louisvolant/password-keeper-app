@@ -20,7 +20,10 @@ passwordRoutes.post('/api/password/change', async (c) => {
     return c.json({ success: false, error: 'Unauthorized - Please log in first' }, 401);
   }
 
-  const { currentpassword, newpassword } = await c.req.json();
+  const { currentpassword, newpassword } = await c.req.json<{
+    currentpassword?: string;
+    newpassword?: unknown;
+  }>();
 
   if (!currentpassword || !newpassword) {
     return c.json(
@@ -80,7 +83,7 @@ passwordRoutes.post('/api/password/change', async (c) => {
 });
 
 passwordRoutes.post('/api/password/reset/request', async (c) => {
-  const { email } = await c.req.json();
+  const { email } = await c.req.json<{ email?: string }>();
 
   if (!email) {
     return c.json({ success: false, error: 'Email is required' }, 400);
@@ -159,7 +162,10 @@ passwordRoutes.get('/api/password/reset/verify', async (c) => {
 });
 
 passwordRoutes.post('/api/password/reset/reset', async (c) => {
-  const { token, newpassword } = await c.req.json();
+  const { token, newpassword } = await c.req.json<{
+    token?: string;
+    newpassword?: string;
+  }>();
 
   if (!token || !newpassword) {
     return c.json({ success: false, error: 'Token and new password are required' }, 400);

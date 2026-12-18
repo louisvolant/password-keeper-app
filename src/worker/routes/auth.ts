@@ -20,7 +20,11 @@ interface LoginUserDoc {
 export const authRoutes = new Hono<{ Bindings: WorkerEnv }>();
 
 authRoutes.post('/api/register', async (c) => {
-  const { username, email, password } = await c.req.json();
+  const { username, email, password } = await c.req.json<{
+    username?: string;
+    email?: string;
+    password?: string;
+  }>();
 
   if (!username || !email || !password || password.length < 15) {
     return c.json({ error: 'Invalid input' }, 400);
@@ -62,7 +66,10 @@ authRoutes.post('/api/register', async (c) => {
 authRoutes.post('/api/login', async (c) => {
   try {
     await connectToDatabase();
-    const { username, password } = await c.req.json();
+    const { username, password } = await c.req.json<{
+      username?: string;
+      password?: string;
+    }>();
 
     if (!username || !password) {
       return c.json({ success: false, error: 'Invalid credentials' }, 400);
@@ -131,7 +138,7 @@ authRoutes.post('/api/delete_my_account', async (c) => {
     return c.json({ success: false, error: 'Unauthorized - Please log in first' }, 401);
   }
 
-  const { currentpassword } = await c.req.json();
+  const { currentpassword } = await c.req.json<{ currentpassword?: unknown }>();
 
   if (!currentpassword || typeof currentpassword !== 'string') {
     return c.json({ success: false, error: 'Current password is required' }, 400);

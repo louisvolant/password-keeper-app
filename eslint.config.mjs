@@ -1,17 +1,31 @@
-import nextConfig from "eslint-config-next";
+import js from "@eslint/js";
+import tseslint from "typescript-eslint";
+import reactHooks from "eslint-plugin-react-hooks";
 
-const config = [
+export default tseslint.config(
   {
-    ignores: ["node_modules/**", ".next/**", ".open-next/**", ".wrangler/**", ".cloudflare/**", "out/**", "build/**", "next-env.d.ts"],
+    ignores: [
+      "node_modules/**",
+      ".wrangler/**",
+      ".cloudflare/**",
+      "dist/**",
+      "out/**",
+      "build/**",
+      "public/keeweb/**",
+      "public/sw.js",
+    ],
   },
-  ...nextConfig,
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
   {
+    plugins: {
+      "react-hooks": reactHooks,
+    },
     rules: {
+      ...reactHooks.configs.recommended.rules,
       "react-hooks/set-state-in-effect": "off",
       "react-hooks/immutability": "off",
       "react-hooks/static-components": "off",
     },
-  },
-];
-
-export default config;
+  }
+);
